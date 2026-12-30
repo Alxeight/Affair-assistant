@@ -1,0 +1,16 @@
+{
+  "_说明": "把这段合并进 MCP 客户端的配置（WorkBuddy：设置 > MCP / mcp.json；Cursor：~/.cursor/mcp.json；Claude Desktop：claude_desktop_config.json）。前提：先启动 backend/run.bat，后端监听 127.0.0.1:8000。路径中的反斜杠要写成双反斜杠。",
+  "mcpServers": {
+    "affairs-butler": {
+      "command": "C:\\path\\to\\affair-manager\\backend\\.venv\\Scripts\\python.exe",
+      "args": [
+        "C:\\path\\to\\affair-manager\\backend\\mcp_server.py"
+      ],
+      "env": {
+        "PYTHONUTF8": "1",
+        "PYTHONIOENCODING": "utf-8",
+        "NO_PROXY": "127.0.0.1,localhost"
+      }
+    }
+  }
+}

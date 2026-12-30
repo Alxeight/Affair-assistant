@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>事务管家 · AI 后台管理台</title>
+<style>
+  :root{
+    --bg:#f6f5f1; --card:#ffffff; --ink:#2c2c2a; --muted:#888780;
+    --line:#e4e2da; --brand:#534ab7; --brand-soft:#eeedfe;
+    --ok:#0f6e56; --ok-soft:#e1f5ee; --bad:#993c1d; --bad-soft:#faece7; --warn:#854f0b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:var(--bg);color:var(--ink);
+       min-height:100vh;padding:32px 16px;font-size:14px}
+  .wrap{max-width:860px;margin:0 auto}
+  h1{font-size:18px;font-weight:600;margin-bottom:4px}
+  .sub{color:var(--muted);font-size:12px;margin-bottom:24px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
+  .card h2{font-size:15px;font-weight:600;margin-bottom:14px}
+  .badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:600}
+  .b-ok{background:var(--ok-soft);color:var(--ok)}
+  .b-bad{background:var(--bad-soft);color:var(--bad)}
+  .b-mock{background:var(--brand-soft);color:var(--brand)}
+  label{display:block;font-size:12px;color:var(--muted);margin:12px 0 4px}
+  input[type=text],input[type=password]{width:100%;padding:10px 12px;border:1px solid var(--line);
+    border-radius:8px;font-size:14px;font-family:inherit;background:#fff}
+  input:focus{outline:2px solid var(--brand-soft);border-color:var(--brand)}
+  .row{display:flex;gap:12px}.row>div{flex:1}
+  .actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+  button{padding:10px 20px;border-radius:8px;border:none;font-size:14px;font-family:inherit;
+    cursor:pointer;font-weight:600;transition:opacity .15s}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .primary{background:var(--brand);color:#fff}
+  .ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .msg{margin-top:12px;padding:10px 12px;border-radius:8px;font-size:13px;display:none}
+  .m-ok{background:var(--ok-soft);color:var(--ok);display:block}
+  .m-bad{background:var(--bad-soft);color:var(--bad);display:block}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:500;font-size:12px}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+  .tip{font-size:12px;color:var(--muted);line-height:1.7;margin-top:10px}
+  .check{display:flex;align-items:center;gap:8px;margin-top:16px;font-size:13px}
+  .check input{width:auto}
+  .powerless{display:none;align-items:center;gap:10px;padding:14px 16px;border-radius:10px;
+    background:var(--bad-soft);color:var(--bad);font-weight:600;margin-bottom:16px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>AI 后台管理台 · 事务管家 M3</h1>
+  <div class="sub">填写 API-KEY 保存即生效（写入 .env，热更新，无需重启）。双击本文件打开即可使用，需后端已启动（127.0.0.1:8000）。</div>
+
+  <div class="powerless" id="powerless">
+    <span style="font-size:20px">&#128267;</span>
+    <span id="powerlessText">智能体没电了</span>
+  </div>
+
+  <div class="card">
+    <h2>云端直连配置 <span id="stateBadge" class="badge b-mock" style="margin-left:8px">加载中…</span></h2>
+    <div class="row">
+      <div>
+        <label>API 端点（OpenAI 兼容 BASE_URL）</label>
+        <input type="text" id="baseUrl" placeholder="https://api.deepseek.com/v1">
+      </div>
+      <div>
+        <label>模型名</label>
+        <input type="text" id="modelName" list="modelHints" placeholder="deepseek-chat">
+        <datalist id="modelHints">
+          <option value="deepseek-chat">DeepSeek 对话模型（推荐，会议室讨论用）</option>
+          <option value="deepseek-reasoner">DeepSeek 推理模型（深度思考，较慢较贵）</option>
+          <option value="gpt-4o-mini">OpenAI</option>
+          <option value="qwen-plus">通义千问</option>
+        </datalist>
+      </div>
+    </div>
+    <label>API-KEY（只写不读回显；保存后仅显示掩码）</label>
+    <input type="password" id="apiKey" placeholder="sk-…" autocomplete="off">
+    <div class="check">
+      <input type="checkbox" id="applyAll" checked>
+      <span>保存后把五张内置人格卡切换到该云端模型（取消勾选则切回本地模拟）</span>
+    </div>
+    <div class="actions">
+      <button class="primary" id="saveBtn" onclick="saveConfig()">保存并生效</button>
+      <button class="ghost" id="testBtn" onclick="testHealth()">测试连接</button>
+      <button class="ghost" onclick="loadConfig()">刷新状态</button>
+    </div>
+    <div class="msg" id="msg"></div>
+    <div class="tip">
+      · 密钥只保存在本机 <b>.env</b> 文件中，数据库仅存变量名，绝不明文落库。<br>
+      · <b>模型名</b>是模型代号（如 <code>deepseek-chat</code>），不是你在云平台上给 KEY 起的名字；填错会报「云端返回 400：Model Not Exist」。<br>
+      · DeepSeek 端点 <code>https://api.deepseek.com</code> 或 <code>https://api.deepseek.com/v1</code> 均可；KEY 只在创建时完整显示一次，请到平台重新复制。<br>
+      · 检测到「无可用 API-KEY / 余额不足 / 鉴权失败」时，AI 会议室统一回复<b>「智能体没电了」</b>并自动切换本地模拟模式，讨论不中断。<br>
+      · 不配置任何 KEY 也能正常使用：五张人格卡默认运行在零成本的本地模拟模式。
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>人格卡状态</h2>
+    <table>
+      <thead><tr><th>角色</th><th>名称</th><th>运行模式</th><th>状态</th></tr></thead>
+      <tbody id="personaRows"><tr><td colspan="4" style="color:var(--muted)">加载中…</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>用量与成本</h2>
+    <div id="usage" style="color:var(--muted)">加载中…</div>
+  </div>
+</div>
+
+<script>
+const API = "http://127.0.0.1:8000";
+
+function showMsg(text, ok){
+  const el = document.getElementById("msg");
+  el.textContent = text;
+  el.className = "msg " + (ok ? "m-ok" : "m-bad");
+}
+
+function setState(state, message){
+  const badge = document.getElementById("stateBadge");
+  const pw = document.getElementById("powerless");
+  if(state === "ready"){
+    badge.textContent = "云端就绪";
+    badge.className = "badge b-ok";
+    pw.style.display = "none";
+  } else {
+    badge.textContent = "智能体没电了";
+    badge.className = "badge b-bad";
+    document.getElementById("powerlessText").textContent = message || "智能体没电了：云端 AI 不可用";
+    pw.style.display = "flex";
+  }
+}
+
+async function loadConfig(){
+  try{
+    const r = await fetch(API + "/api/v1/ai/config");
+    const d = await r.json();
+    if(!d.ok) throw new Error(d.error || "读取失败");
+    document.getElementById("baseUrl").value = d.ai_base_url || "";
+    document.getElementById("modelName").value = d.ai_model_name || "";
+    setState(d.cloud_state, d.powerless_message);
+    const rows = (d.personas || []).map(p => `<tr>
+      <td>${p.role}</td><td>${p.name}</td>
+      <td>${p.provider_type === "openai_compatible"
+        ? '<span class="dot" style="background:var(--brand)"></span>云端'
+        : '<span class="dot" style="background:var(--muted)"></span>本地模拟'}</td>
+      <td>${p.enabled ? "启用" : "停用"}</td></tr>`).join("");
+    document.getElementById("personaRows").innerHTML = rows || '<tr><td colspan="4">暂无人格卡</td></tr>';
+    loadUsage();
+  }catch(e){
+    setState("bad", "无法连接后端（127.0.0.1:8000）。请先双击 backend 目录里的 run.bat 启动服务。");
+    showMsg("连接后端失败：" + e.message, false);
+  }
+}
+
+async function loadUsage(){
+  try{
+    const r = await fetch(API + "/api/v1/meeting/usage");
+    const d = await r.json();
+    document.getElementById("usage").innerHTML =
+      `调用 ${d.calls} 次 · 消耗 ${d.tokens.toLocaleString()} tokens · 成本 ￥${Number(d.cost).toFixed(4)}`;
+  }catch(e){
+    document.getElementById("usage").textContent = "用量读取失败";
+  }
+}
+
+async function saveConfig(){
+  const btn = document.getElementById("saveBtn");
+  btn.disabled = true; btn.textContent = "保存中…";
+  try{
+    const body = {
+      ai_base_url: document.getElementById("baseUrl").value.trim(),
+      ai_model_name: document.getElementById("modelName").value.trim(),
+      apply_to_personas: document.getElementById("applyAll").checked
+    };
+    const key = document.getElementById("apiKey").value.trim();
+    if(key) body.ai_api_key = key;          // 留空 = 不修改已有 KEY
+    const r = await fetch(API + "/api/v1/ai/config", {
+      method: "PUT", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body)
+    });
+    const d = await r.json();
+    if(!d.ok) throw new Error(d.error || "保存失败");
+    document.getElementById("apiKey").value = "";
+    if(d.cloud_state === "ready"){
+      setState("ready");
+      showMsg(`已保存并热生效（写入 .env：${(d.saved || []).join(", ") || "无变更"}）。` +
+        (d.personas_switched ? `${d.personas_switched} 张人格卡已切换云端模型。` : ""), true);
+    }else{
+      setState(d.cloud_state, d.powerless_message);
+      showMsg("已保存，但 " + d.powerless_message, false);
+    }
+    loadConfig();
+  }catch(e){
+    showMsg("保存失败：" + e.message, false);
+  }finally{
+    btn.disabled = false; btn.textContent = "保存并生效";
+  }
+}
+
+async function testHealth(){
+  const btn = document.getElementById("testBtn");
+  btn.disabled = true; btn.textContent = "测试中…";
+  try{
+    const r = await fetch(API + "/api/v1/ai/health");
+    const d = await r.json();
+    showMsg(d.message, !!d.ok);
+  }catch(e){
+    showMsg("探测失败：" + e.message, false);
+  }finally{
+    btn.disabled = false; btn.textContent = "测试连接";
+  }
+}
+
+loadConfig();
+</script>
+</body>
+</html>

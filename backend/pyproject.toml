@@ -1,0 +1,22 @@
+# 依赖安装统一走 requirements.txt（install.bat / install.sh）。
+# 本文件只保留 pytest / coverage 工具配置，不作为打包元数据。
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.coverage.run]
+# M5：M4 交付时这里只写了 3 个包，导致「覆盖率 87%」只在手动加 --cov 时成立。
+# 采集范围必须覆盖全部业务包，否则新增模块可以不被统计就「达标」。
+source = ["core", "gateway", "selfcheck", "affairs", "meeting", "notes", "ops", "app"]
+omit = ["tests/*", "migrations/*", "scripts/*"]
+
+[tool.coverage.report]
+skip_empty = true
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+]

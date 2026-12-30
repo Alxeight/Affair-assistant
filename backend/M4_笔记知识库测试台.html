@@ -1,0 +1,1693 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>事务管家 · 笔记知识库测试台 M4</title>
+<style>
+  :root{
+    --bg:#f6f8fb; --panel:#ffffff; --text:#0f172a; --muted:#64748b;
+    --line:#e2e8f0; --primary:#534ab7; --primary-soft:#eeedfa;
+    --ok:#059669; --ok-soft:#ecfdf5; --bad:#dc2626; --bad-soft:#fef2f2;
+    --warn:#d97706; --warn-soft:#fffbeb; --code:#0b1220;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.6}
+  header{background:var(--panel);border-bottom:1px solid var(--line);padding:18px 28px;
+         display:flex;align-items:center;gap:20px;flex-wrap:wrap;position:sticky;top:0;z-index:20}
+  .brand{font-size:17px;font-weight:700}
+  .brand span{color:var(--primary)}
+  .brand small{display:block;font-size:11px;font-weight:400;color:var(--muted);letter-spacing:1px}
+  .spacer{flex:1}
+  .conn{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+  .dot{width:8px;height:8px;border-radius:50%;background:#cbd5e1}
+  .dot.on{background:var(--ok);box-shadow:0 0 0 3px var(--ok-soft)}
+  .dot.off{background:var(--bad);box-shadow:0 0 0 3px var(--bad-soft)}
+  .url input{width:240px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;
+             font-family:ui-monospace,Consolas,monospace;font-size:12px;outline:none;background:#fff}
+  .url input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  .url label{margin:0 0 2px;display:block;font-size:11px;color:var(--muted)}
+  button{cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--text);
+         padding:7px 14px;border-radius:8px;font-size:13px;transition:.15s;font-family:inherit;white-space:nowrap}
+  button:hover{border-color:#c9c4f0;background:#f8f7ff}
+  button.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+  button.primary:hover{background:#463e9e}
+  button.danger{color:var(--bad);border-color:#fecaca}
+  button.danger:hover{background:var(--bad-soft)}
+  button.mini{padding:3px 10px;font-size:12px;border-radius:6px}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  input[type=text],select,textarea{padding:8px 10px;border:1px solid var(--line);border-radius:8px;
+        font-family:inherit;font-size:13px;outline:none;background:#fff;color:var(--text)}
+  textarea{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;line-height:1.6;resize:vertical}
+  input[type=text]:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  nav{display:flex;gap:4px;padding:12px 28px 0;background:var(--panel);border-bottom:1px solid var(--line);
+      position:sticky;top:73px;z-index:19;flex-wrap:wrap}
+  nav button{border:none;background:none;padding:9px 14px;border-radius:8px 8px 0 0;color:var(--muted);font-weight:500}
+  nav button.active{color:var(--primary);background:var(--bg);border:1px solid var(--line);border-bottom-color:var(--bg);
+                    margin-bottom:-1px;font-weight:600}
+  main{padding:22px 28px 60px;max-width:1280px;margin:0 auto}
+  section{display:none}
+  section.active{display:block}
+  .grid{display:grid;gap:16px}
+  .grid.c2{grid-template-columns:repeat(auto-fit,minmax(330px,1fr))}
+  .grid.c4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+  .card h3{margin:0 0 4px;font-size:14px;font-weight:600}
+  .card p.desc{margin:0 0 14px;color:var(--muted);font-size:12.5px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .kpi .k{font-size:11px;color:var(--muted)}
+  .kpi .v{font-size:20px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+  .kpi .v.sm{font-size:14px;font-weight:600;word-break:break-all}
+  label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}
+  .btnrow{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center}
+  pre{margin:0;background:var(--code);color:#e2e8f0;padding:14px 16px;border-radius:10px;
+      font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.6;overflow:auto;max-height:420px}
+  .pill{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600}
+  .pill.ok{background:var(--ok-soft);color:var(--ok)}
+  .pill.bad{background:var(--bad-soft);color:var(--bad)}
+  .pill.warn{background:var(--warn-soft);color:var(--warn)}
+  .pill.neutral{background:#f1f5f9;color:var(--muted)}
+  .pill.src-ai{background:#fdf2ff;color:#a21caf}
+  .pill.src-meeting{background:#eff6ff;color:#185FA5}
+  .pill.src-template{background:#f0fdfa;color:#0f766e}
+  .banner{display:none;background:var(--warn-soft);border:1px solid #fde68a;color:#92400e;
+          border-radius:10px;padding:12px 16px;margin:16px 28px 0;font-size:13px;max-width:1280px}
+  .banner.show{display:block}
+  .note{font-size:12px;color:var(--muted);background:#f8fafc;border:1px dashed var(--line);
+        border-radius:8px;padding:10px 14px;margin-top:16px}
+  .empty{color:var(--muted);font-size:12.5px;padding:8px 0}
+  /* ---------- 工作台 ---------- */
+  .workbench{display:grid;grid-template-columns:360px 1fr;gap:16px;align-items:start}
+  @media (max-width:1000px){.workbench{grid-template-columns:1fr}}
+  .listpane{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;position:sticky;top:130px}
+  .views{display:flex;gap:6px;margin-bottom:10px}
+  .views button{flex:1;padding:5px 8px;font-size:12.5px;border-radius:7px}
+  .views button.active{background:var(--primary-soft);color:var(--primary);border-color:#c9c4f0;font-weight:600}
+  .filters input[type=text],.filters select{width:100%;margin-bottom:8px;font-size:12.5px;padding:7px 9px}
+  .nl{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 380px);overflow:auto;margin-top:8px}
+  .ni{border:1px solid var(--line);border-radius:9px;padding:10px 12px;cursor:pointer;transition:.12s}
+  .ni:hover{border-color:#c9c4f0;background:#fbfaff}
+  .ni.sel{border-color:var(--primary);background:var(--primary-soft)}
+  .ni .t{font-weight:600;font-size:13.5px;display:flex;align-items:center;gap:6px}
+  .ni .t .pin{color:var(--warn);font-size:12px}
+  .ni .x{color:var(--muted);font-size:12px;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .ni .m{color:var(--muted);font-size:11px;margin-top:5px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  mark{background:#fde68a;border-radius:3px;padding:0 1px}
+  .editor{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;min-height:520px}
+  .edhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+  .edhead input[type=text]{flex:1;min-width:200px;font-size:15px;font-weight:600;padding:10px 12px}
+  .savestate{font-size:12px;color:var(--muted)}
+  .savestate.dirty{color:var(--warn);font-weight:600}
+  .savestate.saving{color:var(--primary);font-weight:600}
+  .savestate.saved{color:var(--ok);font-weight:600}
+  .meta-row{display:grid;grid-template-columns:110px 1fr auto;gap:10px;align-items:end;margin:12px 0}
+  .meta-row select,.meta-row input{width:100%}
+  .vbtns{display:flex;gap:5px}
+  .vbtns button{padding:5px 12px;font-size:12.5px}
+  .vbtns button.active{background:var(--primary-soft);color:var(--primary);border-color:#c9c4f0;font-weight:600}
+  .edbody{display:grid;grid-template-columns:1fr;gap:12px}
+  .edbody.split{grid-template-columns:1fr 1fr}
+  .edbody textarea{width:100%;min-height:380px}
+  .edbody .pv{border:1px solid var(--line);border-radius:8px;padding:14px 18px;min-height:380px;overflow:auto;max-height:560px;background:#fff}
+  .pv h1,.pv h2,.pv h3{margin:14px 0 6px}
+  .pv h1{font-size:19px;border-bottom:1px solid var(--line);padding-bottom:6px}
+  .pv h2{font-size:16px}
+  .pv code{background:#f1f5f9;border-radius:4px;padding:1px 5px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+  .pv blockquote{border-left:3px solid var(--primary-soft);margin:8px 0;padding:2px 12px;color:var(--muted);background:#fafafd;border-radius:0 6px 6px 0}
+  .pv ul{padding-left:22px;margin:6px 0}
+  .pv li.task{list-style:none;margin-left:-18px;display:flex;gap:7px;align-items:baseline}
+  .pv li.task input{cursor:pointer}
+  .pv li.task input[data-task]{accent-color:var(--primary)}
+  .related{border-top:1px dashed var(--line);margin-top:16px;padding-top:12px}
+  .relrow{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:7px;font-size:12.5px}
+  .relrow .id{color:var(--muted);font-family:ui-monospace,Consolas,monospace;font-size:10.5px;word-break:break-all}
+  .relrow .del{margin-left:auto;color:var(--bad);cursor:pointer;font-weight:700}
+  .reladd{display:flex;gap:8px;flex-wrap:wrap}
+  .reladd input{flex:1;min-width:160px;font-size:12px}
+  .srchres{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+  .srchres .sri{border:1px dashed var(--line);border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer;display:flex;gap:8px;align-items:center}
+  .srchres .sri:hover{border-color:var(--primary);background:var(--primary-soft)}
+  /* ---------- 模板库 ---------- */
+  .tpl{border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:10px;display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+  .tpl .tc{flex:1;min-width:240px}
+  .tpl .tc .name{font-weight:600;font-size:13.5px}
+  .tpl .tc .cat{color:var(--muted);font-size:12px}
+  .tpl .tc .cnt{color:var(--muted);font-size:11px;margin-top:3px;white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace;max-height:90px;overflow:hidden}
+  /* ---------- 会议 ---------- */
+  .msg{border:1px solid var(--line);border-radius:9px;padding:8px 12px;margin-bottom:7px;font-size:12.5px}
+  .msg .mh{display:flex;gap:8px;color:var(--muted);font-size:11px;margin-bottom:2px}
+  .msg.suggestion{border-color:#fde68a;background:var(--warn-soft)}
+  .msg.user{border-color:#c7d2fe;background:#f5f7ff}
+  .msg pre{max-height:200px;background:#fffdf5;color:var(--text);border:1px dashed var(--line)}
+  /* ---------- 测试 ---------- */
+  .test{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;
+        display:flex;flex-direction:column;gap:10px}
+  .test .hd{display:flex;align-items:flex-start;gap:10px}
+  .test .idx{width:22px;height:22px;border-radius:6px;background:var(--primary-soft);color:var(--primary);
+             font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:0 0 auto;margin-top:2px}
+  .test h4{margin:0;font-size:13.5px;font-weight:600;flex:1}
+  .test .desc{color:var(--muted);font-size:12px;margin:2px 0 0}
+  .test .bar{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+  .steps{border-top:1px dashed var(--line);padding-top:10px;display:none;font-size:12px;color:var(--muted)}
+  .steps.show{display:block}
+  .steps .st{display:flex;gap:8px;align-items:baseline;padding:2px 0}
+  .steps .st .m{font-family:ui-monospace,Consolas,monospace;color:var(--text);word-break:break-all}
+  .events{max-height:340px;overflow:auto}
+  .ev{display:flex;gap:10px;padding:8px 4px;border-bottom:1px dashed var(--line);font-size:12px;align-items:baseline}
+  .ev .t{color:var(--muted);flex:0 0 130px}
+  .ev .n{font-weight:700;color:var(--primary);flex:0 0 190px}
+  .ev .p{color:var(--muted);word-break:break-all;font-family:ui-monospace,Consolas,monospace;font-size:11.5px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">事务管家 · 笔记知识库测试台 <span>M4</span>
+    <small>AFFAIRS BUTLER · NOTES TEST CONSOLE</small></div>
+  <div class="spacer"></div>
+  <div class="conn">
+    <span class="dot" id="connDot"></span><span id="connText">未连接</span>
+  </div>
+  <div class="url">
+    <label>后端地址</label>
+    <input id="baseUrl" value="http://127.0.0.1:8000" />
+    <button class="primary" id="btnConnect">连接</button>
+  </div>
+</header>
+
+<div class="banner" id="banner"></div>
+
+<nav>
+  <button data-tab="overview" class="active">概览</button>
+  <button data-tab="work">工作台</button>
+  <button data-tab="templates">模板库</button>
+  <button data-tab="meeting">会议纪要归档</button>
+  <button data-tab="tests">专项测试</button>
+  <button data-tab="events">审计与事件</button>
+</nav>
+
+<main>
+  <!-- ================= 概览 ================= -->
+  <section id="tab-overview" class="active">
+    <div class="grid c4" style="margin-bottom:16px">
+      <div class="kpi"><div class="k">服务状态</div><div class="v sm" id="kpiState">—</div></div>
+      <div class="kpi"><div class="k">Schema 版本</div><div class="v sm" id="kpiSchema">—</div></div>
+      <div class="kpi"><div class="k">已注册工具</div><div class="v" id="kpiTools">—</div></div>
+      <div class="kpi"><div class="k">笔记 · 状态分布</div><div class="v sm" id="kpiNotes">—</div></div>
+    </div>
+    <div class="grid c2">
+      <div class="card">
+        <h3>怎么用</h3>
+        <p class="desc">本测试台验收 M4 笔记知识库全部能力（FR-N-01~06 + FR-AI-07 纪要归档），双击即可打开。</p>
+        <p><strong>①</strong> 启动后端：进入 <code>backend\</code> 目录双击 <code>run.bat</code>。</p>
+        <p><strong>②</strong> 回来点「连接」，确认 Schema 版本为 <code>20261107_01</code>。</p>
+        <p><strong>③</strong>「工作台」是三态 Markdown 编辑器：编辑 / 预览 / 分屏，2 秒自动保存，
+           预览里的任务框勾选会写回 Markdown 源码。</p>
+        <p><strong>④</strong>「专项测试」一键跑完 15 项 M4 契约（含弱引用穿透五步法、会议纪要归档全流程）。</p>
+        <div class="note">检索提示：全文检索（keyword）经 FTS 异步索引，新建/修改后约 1 秒生效；
+          AI 生成的纪要草稿<b>不会自动落库</b>，必须经编辑器人工确认保存。</div>
+      </div>
+      <div class="card">
+        <h3>note.* 工具清单</h3>
+        <p class="desc">从 manifest 实时读取；带 ⚙ 标记为写工具。</p>
+        <div id="toolList" class="events empty">连接后显示</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 工作台 ================= -->
+  <section id="tab-work">
+    <div class="workbench">
+      <div class="listpane">
+        <div class="views">
+          <button data-view="active" class="active">主列表</button>
+          <button data-view="archived">归档区</button>
+          <button data-view="deleted">回收站</button>
+        </div>
+        <div class="filters">
+          <input type="text" id="fKeyword" placeholder="全文检索（FTS，约1秒延迟）" />
+          <select id="fCategory">
+            <option value="">全部分类</option>
+            <option value="工作">工作</option>
+            <option value="生活">生活</option>
+            <option value="杂项">杂项</option>
+          </select>
+          <input type="text" id="fTags" placeholder="标签筛选（逗号分隔，AND）" />
+        </div>
+        <div class="btnrow" style="margin-top:8px">
+          <button class="primary mini" id="btnNewNote">＋ 新建笔记</button>
+          <button class="mini" id="btnRefreshList">刷新</button>
+          <span class="pill neutral" id="listCount">0 条</span>
+        </div>
+        <div class="nl" id="noteList"><div class="empty">连接后显示</div></div>
+      </div>
+
+      <div class="editor" id="editorBox">
+        <div class="empty" id="edEmpty">左侧选择一条笔记，或点「＋ 新建笔记」开始编辑。</div>
+        <div id="edForm" style="display:none">
+          <div class="edhead">
+            <input type="text" id="edTitle" placeholder="笔记标题" />
+            <span class="savestate" id="saveState">—</span>
+          </div>
+          <div class="edhead" style="gap:6px">
+            <span class="pill neutral" id="edStatus">—</span>
+            <span class="pill neutral" id="edSource">—</span>
+            <span class="pill neutral" id="edWords">—</span>
+            <span class="pill neutral" id="edId">—</span>
+            <div class="spacer"></div>
+            <button class="primary mini" id="btnSave">保存</button>
+            <button class="mini" id="btnPin">置顶</button>
+            <button class="mini" id="btnArchive">归档</button>
+            <button class="danger mini" id="btnSoftDel">删除</button>
+            <button class="danger mini" id="btnHardDel">物理删除</button>
+            <button class="mini" id="btnRestore" style="display:none">恢复</button>
+          </div>
+          <div class="meta-row">
+            <div><label>分类</label>
+              <select id="edCategory">
+                <option value="工作">工作</option>
+                <option value="生活">生活</option>
+                <option value="杂项">杂项</option>
+              </select></div>
+            <div><label>标签（逗号分隔，替换式）</label>
+              <input type="text" id="edTags" placeholder="如：复盘, 安全" /></div>
+            <div><label>视图</label>
+              <div class="vbtns">
+                <button data-vm="edit" class="active">编辑</button>
+                <button data-vm="preview">预览</button>
+                <button data-vm="split">分屏</button>
+              </div></div>
+          </div>
+          <div class="edbody" id="edBody">
+            <textarea id="edContent" placeholder="# 标题&#10;&#10;Markdown 正文…&#10;&#10;- [ ] 任务项（预览中勾选会写回源码）"></textarea>
+            <div class="pv" id="previewBox" style="display:none"></div>
+          </div>
+          <div class="related">
+            <h3 style="font-size:13px">关联事务（弱引用 · 快照穿透）</h3>
+            <p class="desc">链接无外键约束：事务被归档/软删/物理删除后，笔记保留标题与状态快照（物理删除后标记 gone）。</p>
+            <div id="relList"></div>
+            <div class="reladd">
+              <input type="text" id="relInput" placeholder="粘贴事务 ID，或输入关键词搜索" />
+              <button class="mini" id="btnRelSearch">搜索事务</button>
+              <button class="mini primary" id="btnRelAdd">添加关联</button>
+            </div>
+            <div class="srchres" id="relSearchRes"></div>
+          </div>
+          <div class="note" id="edMeta">—</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 模板库 ================= -->
+  <section id="tab-templates">
+    <div class="grid c2">
+      <div class="card">
+        <h3>模板库（FR-N-03）</h3>
+        <p class="desc">5 套内置模板幂等种子：不可删除、不可改内容，可停用；自建模板可编辑可删。</p>
+        <div class="btnrow" style="margin-top:0">
+          <button class="primary mini" id="btnTplRefresh">刷新</button>
+        </div>
+        <div id="tplList" style="margin-top:12px"></div>
+      </div>
+      <div class="card">
+        <h3>新建自定义模板</h3>
+        <p class="desc">保存后可在新建笔记时选用；占位符 {{title}} {{date}} {{datetime}} {{author}} 会在载入时替换。</p>
+        <label>模板名</label>
+        <input type="text" id="tplName" placeholder="如：晨间规划" style="width:100%" />
+        <label>适用分类（可空）</label>
+        <input type="text" id="tplCategory" placeholder="工作 / 生活 / 杂项" style="width:100%" />
+        <label>模板内容（Markdown）</label>
+        <textarea id="tplContent" style="width:100%;min-height:180px"># {{title}}&#10;&#10;- [ ] 待办一&#10;- [ ] 待办二&#10;</textarea>
+        <div class="btnrow"><button class="primary" id="btnTplCreate">保存模板</button></div>
+        <div class="note" id="tplMsg">—</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 会议纪要归档 ================= -->
+  <section id="tab-meeting">
+    <div class="card" style="margin-bottom:16px">
+      <h3>FR-AI-07 · 会议纪要归档到笔记库</h3>
+      <p class="desc">流程：选/建会议室（可绑定事务）→ 发言（SSE 流式）→ 生成纪要草稿（<b>不落库</b>）→ 人工修订 → 归档保存为笔记（source=meeting）。
+        AI 建议 create_note 动作则经网关以 AI 身份落地（source=ai）。</p>
+      <div class="btnrow" style="gap:10px;align-items:flex-end;flex-wrap:wrap">
+        <div><label>会议室</label><select id="roomSelect" style="min-width:220px"></select></div>
+        <button class="mini" id="btnRoomRefresh">刷新</button>
+        <div><label>新会议室标题</label><input type="text" id="newRoomTitle" placeholder="如：M4 验收讨论" style="width:180px" /></div>
+        <div><label>绑定事务（可空，粘贴 ID）</label><input type="text" id="newRoomAffair" placeholder="事务 ID" style="width:200px" /></div>
+        <button class="primary mini" id="btnRoomCreate">创建并进入</button>
+      </div>
+      <div id="roomInfo" class="note">未选择会议室</div>
+    </div>
+    <div class="grid c2">
+      <div class="card">
+        <h3>发言与消息流</h3>
+        <div class="btnrow" style="margin-top:0;align-items:flex-end">
+          <div style="flex:1;min-width:180px"><label>发言内容</label>
+            <input type="text" id="msgInput" placeholder="向会议室提问…" style="width:100%" /></div>
+          <label style="margin:0 0 8px"><input type="checkbox" id="reqSug" /> 要求建议</label>
+          <button class="primary" id="btnSend">发送</button>
+        </div>
+        <div id="msgList" class="events" style="margin-top:12px;max-height:420px"><div class="empty">选择会议室后显示</div></div>
+      </div>
+      <div class="card">
+        <h3>纪要草稿与落地</h3>
+        <div class="btnrow" style="margin-top:0">
+          <button class="primary mini" id="btnMinutes">生成纪要草稿</button>
+          <button class="mini" id="btnApplySug">落地 create_note 建议</button>
+        </div>
+        <div id="draftBox" style="margin-top:12px"><div class="empty">草稿只生成不落库；人工确认后才归档</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 专项测试 ================= -->
+  <section id="tab-tests">
+    <div class="card" style="margin-bottom:16px">
+      <h3>十五项笔记知识库契约</h3>
+      <p class="desc">每项用随机尾缀自我隔离，数据逐项自动清理，<b>可反复运行</b>。全部真实 HTTP 调用（网关 + REST + SSE），非 mock。
+        涉及 FTS 的项目等待 ~1.4 秒索引窗口；会议全流程项目约需 5~10 秒。</p>
+      <div class="btnrow">
+        <button class="primary" id="btnRunAll">▶ 全部运行</button>
+        <button id="btnCleanup">🧹 清理测试数据</button>
+        <span class="pill neutral" id="runSummary" style="align-self:center">待运行</span>
+      </div>
+    </div>
+    <div class="grid" id="testList" style="gap:12px"></div>
+    <div class="note">无人值守回归：地址后加 <code>?autorun=1</code>，连接成功后自动跑完全部十五项。</div>
+  </section>
+
+  <!-- ================= 审计与事件 ================= -->
+  <section id="tab-events">
+    <div class="grid c2">
+      <div class="card">
+        <h3>note.* 工具调用审计</h3>
+        <p class="desc">最近 60 条中筛出 note.*；参数只存 hash。通过 system.audit.query 读取。</p>
+        <div class="btnrow" style="margin-top:0"><button id="btnLoadAudit">刷新</button></div>
+        <div id="auditList" class="events empty">点击「刷新」读取</div>
+      </div>
+      <div class="card">
+        <h3>note.* 事件日志</h3>
+        <p class="desc">最近 80 条中筛出 note.created / note.updated / note.deleted / note.linked。通过 system.events.query 读取。</p>
+        <div class="btnrow" style="margin-top:0">
+          <button id="btnLoadEvents">刷新</button>
+          <button id="btnFlushEvents">强制刷盘</button>
+        </div>
+        <div id="eventList" class="events empty">点击「刷新」读取</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const state = {
+    connected: false,
+    view: "active",
+    notes: [],
+    selected: null,          // 当前编辑的笔记视图对象
+    mode: "none",            // none | new | edit
+    dirty: false, saving: false, relatedDirty: false,
+    pendingTemplateId: null,
+    viewMode: "edit",
+    room: null, messages: [],
+    results: [], created: [], createdAffairs: [], createdRooms: [],
+  };
+
+  function baseUrl() { return $("baseUrl").value.trim().replace(/\/+$/, ""); }
+  function setConn(on, text) {
+    $("connDot").className = "dot " + (on ? "on" : "off");
+    $("connText").textContent = text;
+  }
+  function showBanner(msg) { $("banner").textContent = msg; $("banner").className = "banner show"; }
+  function hideBanner() { $("banner").className = "banner"; }
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const uid = (p) => (p || "t") + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const rnd = () => String(Math.floor(Math.random() * 9e5) + 1e5);
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  async function api(path, options) {
+    const res = await fetch(baseUrl() + path, options);
+    let body = null;
+    try { body = await res.json(); } catch (e) { /* ignore */ }
+    if (!res.ok) {
+      let msg = null;
+      if (body) {
+        msg = body.detail || (typeof body.error === "string" ? body.error : body.error && body.error.message);
+      }
+      throw new Error(typeof msg === "string" && msg ? msg : "HTTP " + res.status);
+    }
+    return body;
+  }
+
+  async function invoke(tool, params, opts) {
+    opts = opts || {};
+    const body = { tool: tool, params: params || {} };
+    body.actor = opts.actor || { type: "user", id: opts.actorId || "notes-bench" };
+    if (opts.requestId) body.request_id = opts.requestId;
+    const res = await fetch(baseUrl() + "/api/v1/tools/invoke", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return res.json();
+  }
+
+  function okEnv(env) { if (!env.ok) throw new Error("期望 ok，得到 " + JSON.stringify(env.error)); return env; }
+  function expect(actual, want, label) {
+    const pass = actual === want;
+    if (!pass) throw new Error((label || "断言") + " 期望 " + JSON.stringify(want) + " 实得 " + JSON.stringify(actual));
+    return true;
+  }
+
+  /* ---------------- Markdown 渲染（全量 HTML 转义，安全预览） ---------------- */
+  function inlineMd(s) {
+    let t = esc(s);
+    t = t.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+         .replace(/\*(.+?)\*/g, "<em>$1</em>")
+         .replace(/`(.+?)`/g, "<code>$1</code>");
+    return t;
+  }
+  function renderMd(src) {
+    const lines = String(src == null ? "" : src).split("\n");
+    const html = [];
+    let inList = false, taskIdx = 0;
+    const closeList = () => { if (inList) { html.push("</ul>"); inList = false; } };
+    for (const line of lines) {
+      const h = line.match(/^(#{1,6})\s+(.*)$/);
+      if (h) { closeList(); const lv = h[1].length; html.push("<h" + lv + ">" + inlineMd(h[2]) + "</h" + lv + ">"); continue; }
+      const task = line.match(/^(\s*)[-*]\s+\[( |x|X)\]\s+(.*)$/);
+      if (task) {
+        if (!inList) { html.push('<ul>'); inList = true; }
+        const idx = taskIdx++;
+        const checked = task[2].toLowerCase() === "x";
+        html.push('<li class="task"><input type="checkbox" data-task="' + idx + '"' +
+          (checked ? " checked" : "") + '><span>' + inlineMd(task[3]) + "</span></li>");
+        continue;
+      }
+      const li = line.match(/^\s*[-*]\s+(.*)$/);
+      if (li) { if (!inList) { html.push("<ul>"); inList = true; } html.push("<li>" + inlineMd(li[1]) + "</li>"); continue; }
+      if (/^&gt;/.test(esc(line)) || /^>/.test(line)) {
+        closeList(); html.push("<blockquote>" + inlineMd(line.replace(/^&gt;\s?|^>\s?/, "")) + "</blockquote>"); continue;
+      }
+      if (/^\s*$/.test(line)) { closeList(); continue; }
+      closeList(); html.push("<p>" + inlineMd(line) + "</p>");
+    }
+    closeList();
+    return html.join("\n");
+  }
+  function wordCountLocal(s) {
+    const t = String(s || "");
+    const cjk = (t.match(/[\u4e00-\u9fff]/g) || []).length;
+    const words = (t.replace(/[\u4e00-\u9fff]/g, " ").match(/[A-Za-z0-9_]+/g) || []).length;
+    return cjk + words;
+  }
+
+  /* ---------------- 连接与概览 ---------------- */
+  async function connect(silent) {
+    try {
+      const health = await api("/healthz");
+      setConn(true, "已连接 · " + (health.version || ""));
+      hideBanner();
+      state.connected = true;
+      $("kpiState").innerHTML = health.ok ? '<span class="pill ok">正常</span>' : '<span class="pill bad">异常</span>';
+      $("kpiSchema").textContent = (health.schema_version || "未初始化") + " / " + health.schema_status;
+      $("kpiTools").textContent = health.tools;
+      if (health.schema_status !== "ok" && health.schema_status !== "skipped") {
+        showBanner("Schema 状态：" + health.schema_message);
+      }
+      await loadManifest();
+      await loadNoteStats();
+      await loadList();
+      await loadTemplates();
+      await loadRooms();
+      return true;
+    } catch (e) {
+      state.connected = false;
+      setConn(false, "未连接");
+      if (!silent) showBanner("连不上后端。先在 backend 目录执行 run.bat 启动服务。");
+      return false;
+    }
+  }
+
+  async function loadManifest() {
+    const data = await api("/api/v1/tools?include_debug=true");
+    const notes = data.items.filter((t) => t.name.indexOf("note.") === 0);
+    $("toolList").innerHTML = notes.map((t) =>
+      '<div class="ev"><span class="n">' + esc(t.name) + (t.write ? " ⚙" : "") + "</span>" +
+      '<span class="p">' + esc(t.summary) + "</span></div>"
+    ).join("") || '<div class="empty">无</div>';
+    $("kpiTools").textContent = data.items.length;
+  }
+
+  async function loadNoteStats() {
+    try {
+      const s = await api("/api/v1/notes/stats");
+      const parts = Object.keys(s.by_status || {}).map((k) => k + " " + s.by_status[k]);
+      $("kpiNotes").textContent = parts.join(" · ") || "空库";
+    } catch (e) { $("kpiNotes").textContent = "—"; }
+  }
+
+  /* ---------------- 工作台：列表 ---------------- */
+  function listParams() {
+    const p = {
+      order_by: "updated_at", order: "desc", limit: 100,
+      resolve_affairs: false,
+    };
+    const kw = $("fKeyword").value.trim();
+    if (kw) p.keyword = kw;
+    const cat = $("fCategory").value;
+    if (cat) p.categories = [cat];
+    const tags = $("fTags").value.trim();
+    if (tags) p.tags = tags.split(/[,，\s]+/).filter(Boolean);
+    if (state.view === "active") p.status = ["active"];
+    else if (state.view === "archived") p.status = ["archived"];
+    else { p.status = ["deleted"]; p.include_deleted = true; }
+    return p;
+  }
+
+  async function loadList() {
+    if (!state.connected) return;
+    const env = await invoke("note.query", listParams(), { actorId: "notes-bench-list" });
+    if (!env.ok) { $("noteList").innerHTML = '<div class="empty">查询失败：' + esc(env.error.message) + "</div>"; return; }
+    state.notes = env.data.items || [];
+    $("listCount").textContent = env.data.total + " 条";
+    renderList();
+  }
+
+  function highlight(text) {
+    const kw = $("fKeyword").value.trim();
+    const t = esc(text);
+    if (!kw) return t;
+    const re = new RegExp(kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+    return t.replace(re, (m) => "<mark>" + m + "</mark>");
+  }
+
+  function renderList() {
+    const box = $("noteList");
+    if (!state.notes.length) { box.innerHTML = '<div class="empty">（空）</div>'; return; }
+    const srcPill = (s) =>
+      s === "ai" ? '<span class="pill src-ai">AI</span>' :
+      s === "meeting" ? '<span class="pill src-meeting">会议</span>' :
+      s === "template" ? '<span class="pill src-template">模板</span>' : "";
+    box.innerHTML = state.notes.map((n) => {
+      const sel = state.selected && state.selected.id === n.id ? " sel" : "";
+      const pin = n.pinned ? '<span class="pin">📌</span>' : "";
+      const reason = state.view === "deleted" && n.delete_reason ? " · " + esc(n.delete_reason) : "";
+      return '<div class="ni' + sel + '" data-id="' + esc(n.id) + '">' +
+        '<div class="t">' + pin + highlight(n.title) + "</div>" +
+        '<div class="x">' + highlight(n.excerpt || "") + "</div>" +
+        '<div class="m"><span class="pill neutral">' + esc(n.category) + "</span>" + srcPill(n.source) +
+        "<span>" + n.word_count + " 字</span><span>" + esc((n.updated_at_display || "").replace("T", " ")) + reason + "</span></div></div>";
+    }).join("");
+    box.querySelectorAll(".ni").forEach((el) => {
+      el.addEventListener("click", () => selectNote(el.dataset.id));
+    });
+  }
+
+  async function selectNote(id) {
+    if (state.dirty && !await confirmDiscard()) return;
+    const env = await invoke("note.query", { ids: [id] }, { actorId: "notes-bench-edit" });
+    okEnv(env);
+    state.selected = (env.data.items || [])[0];
+    if (!state.selected) { alert("笔记不存在或已物理删除"); await loadList(); return; }
+    state.mode = "edit";
+    state.dirty = false; state.relatedDirty = false; state.pendingTemplateId = null;
+    fillEditor(state.selected);
+    renderList();
+  }
+
+  function confirmDiscard() {
+    return Promise.resolve(confirm("当前笔记有未保存修改，先保存再切换？\n确定=立即保存并切换，取消=放弃修改直接切换"))
+      .then(async (yes) => { if (yes) { await saveNow(true); } return true; });
+  }
+
+  /* ---------------- 工作台：编辑器 ---------------- */
+  function fillEditor(n) {
+    $("edEmpty").style.display = "none";
+    $("edForm").style.display = "block";
+    $("edTitle").value = n.title || "";
+    $("edCategory").value = n.category || "杂项";
+    $("edTags").value = (n.tags || []).join(", ");
+    $("edContent").value = n.content || "";
+    $("edStatus").textContent = n.status || "new";
+    $("edStatus").className = "pill " + (n.status === "active" ? "ok" : n.status === "archived" ? "warn" : "bad");
+    $("edSource").textContent = "source: " + (n.source || "manual");
+    $("edSource").className = "pill " + (n.source === "ai" ? "src-ai" : n.source === "meeting" ? "src-meeting" : n.source === "template" ? "src-template" : "neutral");
+    $("edWords").textContent = wordCountLocal(n.content) + " 字";
+    $("edId").textContent = n.id ? String(n.id).slice(0, 10) + "…" : "新";
+    const isDeleted = n.status === "deleted";
+    $("btnRestore").style.display = isDeleted ? "" : "none";
+    $("btnArchive").textContent = n.status === "archived" ? "取消归档" : "归档";
+    $("btnArchive").style.display = isDeleted ? "none" : "";
+    $("btnPin").textContent = n.pinned ? "取消置顶" : "置顶";
+    $("edMeta").textContent = (n.created_at_display ? "创建 " + n.created_at_display.replace("T", " ") : "") +
+      (n.updated_at_display ? " · 更新 " + n.updated_at_display.replace("T", " ") : "") +
+      (n.source_room_id ? " · 来源会议室 " + n.source_room_id : "") +
+      (n.template_id ? " · 模板 " + n.template_id.slice(0, 8) + "…" : "");
+    renderRelated(n);
+    renderPreview();
+    setSaveState("saved", "已加载");
+  }
+
+  function setSaveState(cls, text) {
+    const el = $("saveState");
+    el.className = "savestate " + cls;
+    el.textContent = text;
+  }
+
+  function markDirty() {
+    if (state.mode === "none") return;
+    state.dirty = true;
+    $("edWords").textContent = wordCountLocal($("edContent").value) + " 字";
+    setSaveState("dirty", "待保存（2 秒内自动保存）");
+    clearTimeout(state._deb);
+    state._deb = setTimeout(() => {
+      if (state.dirty) setSaveState("dirty", "脏数据 · 等待自动保存周期");
+    }, 200);
+  }
+
+  function parseTags() {
+    return $("edTags").value.split(/[,，\s]+/).map((s) => s.trim()).filter(Boolean).slice(0, 20);
+  }
+
+  async function saveNow(force) {
+    if (state.saving || (state.mode !== "new" && state.mode !== "edit")) return;
+    if (!state.dirty && !force && !state.relatedDirty) return;
+    const title = $("edTitle").value.trim();
+    if (!title) { setSaveState("dirty", "标题不能为空"); return; }
+    state.saving = true;
+    setSaveState("saving", "保存中…");
+    try {
+      if (state.mode === "new") {
+        const env = await invoke("note.create", {
+          title: title, content: $("edContent").value,
+          category: $("edCategory").value, tags: parseTags(),
+          template_id: state.pendingTemplateId || undefined,
+        }, { actorId: "notes-bench" });
+        okEnv(env);
+        state.selected = env.data;
+        state.mode = "edit";
+        state.created.push(env.data.id);
+        state.pendingTemplateId = null;
+      } else {
+        const params = {
+          id: state.selected.id, title: title,
+          content: $("edContent").value,
+          category: $("edCategory").value, tags: parseTags(),
+        };
+        if (state.relatedDirty) params.related_affair_ids = relatedIds();
+        const env = await invoke("note.update", params, { actorId: "notes-bench" });
+        okEnv(env);
+        state.selected = env.data;
+      }
+      state.dirty = false; state.relatedDirty = false;
+      fillEditor(state.selected);
+      setSaveState("saved", "已保存 " + new Date().toLocaleTimeString());
+      loadList(); loadNoteStats();
+    } catch (e) {
+      state.saving = false;
+      setSaveState("dirty", "保存失败：" + (e.message || e));
+      throw e;
+    }
+    state.saving = false;
+  }
+
+  function newNote(content, templateId) {
+    if (state.dirty) saveNow(true).catch(() => {});
+    state.mode = "new";
+    state.selected = null;
+    state.pendingTemplateId = templateId || null;
+    state.dirty = false; state.relatedDirty = false;
+    $("edEmpty").style.display = "none";
+    $("edForm").style.display = "block";
+    $("edTitle").value = "";
+    $("edCategory").value = "杂项";
+    $("edTags").value = "";
+    $("edContent").value = content || "";
+    $("edStatus").textContent = "new"; $("edStatus").className = "pill neutral";
+    $("edSource").textContent = "source: " + (templateId ? "template（保存时推断）" : "manual");
+    $("edSource").className = "pill " + (templateId ? "src-template" : "neutral");
+    $("edWords").textContent = "0 字";
+    $("edId").textContent = "新";
+    $("btnRestore").style.display = "none";
+    $("btnArchive").textContent = "归档";
+    $("edMeta").textContent = "新笔记：输入内容后 2 秒自动保存（note.create）";
+    renderRelated({ related_affairs: [] });
+    renderPreview();
+    setSaveState("dirty", "待保存（2 秒内自动保存）");
+    state.dirty = true;
+    switchTab("work");
+    $("edTitle").focus();
+  }
+
+  function setViewMode(vm) {
+    state.viewMode = vm;
+    document.querySelectorAll(".vbtns button").forEach((b) => b.classList.toggle("active", b.dataset.vm === vm));
+    const body = $("edBody");
+    body.className = "edbody" + (vm === "split" ? " split" : "");
+    $("edContent").style.display = vm === "preview" ? "none" : "";
+    $("previewBox").style.display = vm === "edit" ? "none" : "";
+    renderPreview();
+  }
+
+  function renderPreview() {
+    if (state.viewMode === "edit") return;
+    $("previewBox").innerHTML = renderMd($("edContent").value) || '<div class="empty">（空正文）</div>';
+  }
+
+  /* 预览中的任务勾选 → 写回 Markdown 源码（服务端同一套规则） */
+  async function onTaskToggle(ev) {
+    const input = ev.target;
+    if (!input.dataset || input.dataset.task === undefined) return;
+    if (state.mode !== "edit") { input.checked = !input.checked; alert("先保存笔记后再勾选任务（写回需要 note id）"); return; }
+    if (state.dirty) { await saveNow(true); }
+    const idx = parseInt(input.dataset.task, 10);
+    try {
+      const resp = await api("/api/v1/notes/" + state.selected.id + "/task-toggle", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task_index: idx, done: input.checked }),
+      });
+      $("edContent").value = resp.note.content;
+      state.selected.content = resp.note.content;
+      state.selected.word_count = resp.note.word_count;
+      renderPreview();
+      $("edWords").textContent = wordCountLocal(resp.note.content) + " 字";
+      setSaveState("saved", "任务勾选已写回源码");
+    } catch (e) {
+      input.checked = !input.checked;
+      setSaveState("dirty", "任务写回失败：" + e.message);
+    }
+  }
+
+  /* ---------------- 工作台：关联事务（弱引用） ---------------- */
+  function relatedIds() { return (state.selected && state.selected.related_affairs || []).map((r) => r.affair_id); }
+
+  function renderRelated(n) {
+    const box = $("relList");
+    const rel = (n && n.related_affairs) || [];
+    if (!rel.length) { box.innerHTML = '<div class="empty">无关联事务</div>'; return; }
+    box.innerHTML = rel.map((r) => {
+      const gone = r.exists === false;
+      const st = gone ? "gone" : (r.status || r.status_snapshot);
+      return '<div class="relrow"><span class="pill ' + (gone ? "bad" : st === "active" ? "ok" : "warn") + '">' +
+        esc(gone ? "已不存在" : st) + "</span><span>" + esc(gone ? r.title_snapshot : (r.title || r.title_snapshot)) +
+        '</span><span class="id">' + esc(r.affair_id) + "</span>" +
+        (state.view === "deleted" ? "" : '<span class="del" data-id="' + esc(r.affair_id) + '">✕</span>') + "</div>";
+    }).join("");
+    box.querySelectorAll(".del").forEach((el) => {
+      el.addEventListener("click", () => {
+        if (!state.selected) return;
+        state.selected.related_affairs = state.selected.related_affairs.filter((r) => r.affair_id !== el.dataset.id);
+        state.relatedDirty = true;
+        renderRelated(state.selected);
+        markDirty();
+      });
+    });
+  }
+
+  async function searchAffairs(kw) {
+    const env = await invoke("affair.query", {
+      keyword: kw || undefined,
+      status: ["pending", "active", "archived"], limit: 8,
+    }, { actorId: "notes-bench-search" });
+    okEnv(env);
+    return env.data.items || [];
+  }
+
+  async function relSearch() {
+    const kw = $("relInput").value.trim();
+    try {
+      const items = await searchAffairs(kw.length >= 26 ? undefined : kw);
+      const box = $("relSearchRes");
+      if (!items.length) { box.innerHTML = '<div class="empty">没有匹配的事务</div>'; return; }
+      box.innerHTML = items.map((a) =>
+        '<div class="sri" data-id="' + esc(a.id) + '"><span class="pill ' + (a.status === "active" ? "ok" : "warn") + '">' +
+        esc(a.status) + "</span><span>" + esc(a.title) + '</span><span class="id" style="color:var(--muted)">' + esc(a.id) + "</span></div>"
+      ).join("");
+      box.querySelectorAll(".sri").forEach((el) => {
+        el.addEventListener("click", () => {
+          $("relInput").value = el.dataset.id;
+          $("relSearchRes").innerHTML = "";
+        });
+      });
+    } catch (e) { $("relSearchRes").innerHTML = '<div class="empty">搜索失败：' + esc(e.message) + "</div>"; }
+  }
+
+  function relAdd() {
+    const id = $("relInput").value.trim();
+    if (id.length !== 26) { alert("请粘贴 26 位事务 ID，或先搜索后点选"); return; }
+    if (!state.selected) { alert("先保存笔记（新笔记需先 note.create）"); return; }
+    if (relatedIds().indexOf(id) >= 0) { alert("已关联该事务"); return; }
+    state.selected.related_affairs = state.selected.related_affairs || [];
+    state.selected.related_affairs.push({ affair_id: id, title: "待保存后解析", status: "?", exists: null });
+    state.relatedDirty = true;
+    renderRelated(state.selected);
+    markDirty();
+    $("relInput").value = "";
+  }
+
+  /* ---------------- 工作台：状态动作 ---------------- */
+  async function togglePin() {
+    if (state.mode !== "edit") return;
+    const env = await invoke("note.update", { id: state.selected.id, pinned: !state.selected.pinned }, { actorId: "notes-bench" });
+    okEnv(env); state.selected = env.data; fillEditor(state.selected); loadList();
+  }
+  async function toggleArchive() {
+    if (state.mode !== "edit") return;
+    const target = state.selected.status === "archived" ? "active" : "archived";
+    const env = await invoke("note.update", { id: state.selected.id, status: target }, { actorId: "notes-bench" });
+    okEnv(env); state.selected = env.data; fillEditor(state.selected); loadList(); loadNoteStats();
+  }
+  async function softDelete() {
+    if (state.mode !== "edit") return;
+    if (!confirm("软删除进回收站？（可恢复，关联与快照保留）")) return;
+    const env = await invoke("note.delete", { ids: [state.selected.id], reason: "测试台手动删除" }, { actorId: "notes-bench" });
+    okEnv(env);
+    state.mode = "none"; state.selected = null; state.dirty = false;
+    $("edForm").style.display = "none"; $("edEmpty").style.display = "";
+    await loadList(); loadNoteStats();
+  }
+  async function hardDelete() {
+    if (state.mode !== "edit") return;
+    if (!confirm("物理删除不可恢复（链接、标签、FTS 一并清理；不影响事务本体）。确认？")) return;
+    const env = await invoke("note.delete", { ids: [state.selected.id], hard: true }, { actorId: "notes-bench" });
+    okEnv(env);
+    state.mode = "none"; state.selected = null; state.dirty = false;
+    $("edForm").style.display = "none"; $("edEmpty").style.display = "";
+    await loadList(); loadNoteStats();
+  }
+  async function restoreNote() {
+    if (state.mode !== "edit") return;
+    const env = await invoke("note.restore", { ids: [state.selected.id] }, { actorId: "notes-bench" });
+    okEnv(env);
+    state.view = "archived";
+    document.querySelectorAll(".views button").forEach((b) => b.classList.toggle("active", b.dataset.view === "archived"));
+    await loadList();
+    await selectNote(state.selected.id);
+  }
+
+  /* ---------------- 模板库 ---------------- */
+  async function loadTemplates() {
+    try {
+      const data = await api("/api/v1/notes/templates?include_disabled=true");
+      renderTemplates(data.items || []);
+    } catch (e) { $("tplList").innerHTML = '<div class="empty">' + esc(e.message) + "</div>"; }
+  }
+
+  function renderTemplates(items) {
+    const box = $("tplList");
+    if (!items.length) { box.innerHTML = '<div class="empty">（空）</div>'; return; }
+    box.innerHTML = items.map((t) =>
+      '<div class="tpl"><div class="tc">' +
+      '<div class="name">' + esc(t.name) + (t.builtin ? ' <span class="pill neutral">内置</span>' : "") +
+      (t.enabled ? "" : ' <span class="pill warn">已停用</span>') +
+      ' <span class="pill neutral">用 ' + t.usage_count + ' 次</span></div>' +
+      '<div class="cat">' + esc(t.category || "通用") + "</div>" +
+      '<div class="cnt">' + esc(t.content.slice(0, 220)) + "</div></div>" +
+      '<div style="display:flex;flex-direction:column;gap:6px">' +
+      '<button class="primary mini" data-act="use" data-id="' + esc(t.id) + '">用此模板新建</button>' +
+      '<button class="mini" data-act="toggle" data-id="' + esc(t.id) + '" data-en="' + (t.enabled ? 1 : 0) + '">' +
+      (t.enabled ? "停用" : "启用") + "</button>" +
+      '<button class="danger mini" data-act="del" data-id="' + esc(t.id) + '" data-builtin="' + (t.builtin ? 1 : 0) + '">删除</button>' +
+      "</div></div>"
+    ).join("");
+    box.querySelectorAll("button").forEach((b) => {
+      b.addEventListener("click", () => tplAction(b.dataset.act, b.dataset.id, b.dataset.en === "1", b.dataset.builtin === "1"));
+    });
+  }
+
+  async function tplAction(act, id, enabled, builtin) {
+    try {
+      if (act === "use") {
+        const title = prompt("草稿标题（替换 {{title}} 占位符）", "我的复盘");
+        if (title === null) return;
+        const data = await api("/api/v1/notes/templates/" + id + "/render", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: title }),
+        });
+        newNote(data.template.rendered_content, id);
+        $("tplMsg").textContent = "已载入编辑器（占位符已替换）。保存后 source=template、usage_count+1。";
+      } else if (act === "toggle") {
+        await api("/api/v1/notes/templates/" + id, {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enabled: !enabled }),
+        });
+        await loadTemplates();
+      } else if (act === "del") {
+        if (builtin && !confirm("内置模板会被服务端拒绝（验证保护契约）。继续发送删除请求？")) return;
+        if (!builtin && !confirm("删除该自定义模板？")) return;
+        try {
+          await api("/api/v1/notes/templates/" + id, { method: "DELETE" });
+          $("tplMsg").textContent = "已删除";
+        } catch (e) {
+          $("tplMsg").textContent = "服务端拒绝：" + e.message + "（内置模板不可删，符合契约）";
+        }
+        await loadTemplates();
+      }
+    } catch (e) { $("tplMsg").textContent = "操作失败：" + e.message; }
+  }
+
+  async function tplCreate() {
+    const name = $("tplName").value.trim();
+    const content = $("tplContent").value;
+    if (!name || !content) { $("tplMsg").textContent = "模板名与内容必填"; return; }
+    try {
+      const data = await api("/api/v1/notes/templates", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name, category: $("tplCategory").value.trim() || null, content: content }),
+      });
+      $("tplMsg").textContent = "已保存：" + data.template.name + "（id " + data.template.id.slice(0, 10) + "…）";
+      $("tplName").value = ""; $("tplContent").value = "";
+      await loadTemplates();
+    } catch (e) { $("tplMsg").textContent = "保存失败：" + e.message; }
+  }
+
+  /* ---------------- 会议纪要归档 ---------------- */
+  async function loadRooms() {
+    try {
+      const data = await api("/api/v1/meeting/rooms?limit=50");
+      const sel = $("roomSelect");
+      const cur = sel.value;
+      sel.innerHTML = (data.items || []).map((r) =>
+        '<option value="' + esc(r.id) + '">' + esc(r.title) + "（" + esc(r.status) + "）</option>"
+      ).join("") || '<option value="">（无会议室）</option>';
+      if (cur) sel.value = cur;
+      if (sel.value) await loadRoom();
+    } catch (e) { /* 未连接时忽略 */ }
+  }
+
+  async function loadRoom() {
+    const id = $("roomSelect").value;
+    if (!id) { state.room = null; return; }
+    try {
+      const data = await api("/api/v1/meeting/rooms/" + id);
+      state.room = data.room;
+      const binds = (data.bind_affairs || []).map((a) =>
+        "· " + esc(a.title) + "（" + esc(a.status) + " · " + (a.hours_left != null ? a.hours_left.toFixed(0) + "h" : "-") + "）").join("<br>");
+      $("roomInfo").innerHTML = "模式 " + esc(state.room.mode) + " · 状态 " + esc(state.room.status) +
+        " · 绑定事务 " + (state.room.bind_affair_ids || []).length + " 条" + (binds ? "<br>" + binds : "");
+      await loadMessages();
+    } catch (e) { $("roomInfo").textContent = "读取失败：" + e.message; }
+  }
+
+  async function loadMessages() {
+    if (!state.room) return;
+    const data = await api("/api/v1/meeting/rooms/" + state.room.id + "/messages");
+    state.messages = data.items || [];
+    renderMessages();
+  }
+
+  function renderMessages() {
+    const box = $("msgList");
+    if (!state.messages.length) { box.innerHTML = '<div class="empty">（暂无消息，发言后生成）</div>'; return; }
+    box.innerHTML = state.messages.map((m) => {
+      const kind = m.kind || "text";
+      const cls = kind === "suggestion" ? "suggestion" : m.sender_role === "host" ? "user" : "";
+      let body = esc(typeof m.content === "object" ? JSON.stringify(m.content) : (m.content || ""));
+      if (kind === "suggestion") {
+        const j = typeof m.content === "object" ? m.content : (() => { try { return JSON.parse(m.content); } catch (e) { return null; } })();
+        if (j) {
+          body = "<pre>conclusion: " + esc(j.conclusion || "") + "\nactions: " +
+            esc((j.actions || []).map((a) => a.type).join(" / ")) + "</pre>";
+        }
+      }
+      return '<div class="msg ' + cls + '"><div class="mh"><span>' + esc((m.created_at_display || "").replace("T", " ")) +
+        "</span><span>" + esc(m.sender_role || "?") + "</span><span>" + esc(kind) + "</span></div>" + body + "</div>";
+    }).join("");
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function sseSend(roomId, content, requireSuggestion, onEvent) {
+    const res = await fetch(baseUrl() + "/api/v1/meeting/rooms/" + roomId + "/send", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content: content, require_suggestion: requireSuggestion }),
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const r = await reader.read();
+      if (r.done) break;
+      buf += dec.decode(r.value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const block = buf.slice(0, i); buf = buf.slice(i + 2);
+        let ev = null, data = null;
+        block.split("\n").forEach((ln) => {
+          if (ln.indexOf("event:") === 0) ev = ln.slice(6).trim();
+          else if (ln.indexOf("data:") === 0) data = ln.slice(5).trim();
+        });
+        if (data) { try { data = JSON.parse(data); } catch (e) { /* keep */ } }
+        if (onEvent && ev) onEvent(ev, data);
+      }
+    }
+  }
+
+  async function sendMsg() {
+    if (!state.room) { alert("先选择或创建会议室"); return; }
+    const content = $("msgInput").value.trim();
+    if (!content) return;
+    $("btnSend").disabled = true;
+    $("msgInput").value = "";
+    try {
+      await sseSend(state.room.id, content, $("reqSug").checked, (ev, data) => {
+        if (ev === "message" && data && data.kind !== "text") return;
+      });
+      await loadMessages();
+    } catch (e) { alert("发送失败：" + e.message); }
+    $("btnSend").disabled = false;
+  }
+
+  async function roomCreate() {
+    const title = $("newRoomTitle").value.trim();
+    if (!title) { alert("填写会议室标题"); return; }
+    const bind = $("newRoomAffair").value.trim();
+    const body = { title: title, mode: "free" };
+    if (bind) body.bind_affair_ids = [bind];
+    try {
+      const data = await api("/api/v1/meeting/rooms", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      state.createdRooms.push(data.room.id);
+      $("newRoomTitle").value = ""; $("newRoomAffair").value = "";
+      await loadRooms();
+      $("roomSelect").value = data.room.id;
+      await loadRoom();
+    } catch (e) { alert("创建失败：" + e.message); }
+  }
+
+  async function genMinutes() {
+    if (!state.room) { alert("先选择会议室"); return; }
+    try {
+      const data = await api("/api/v1/meeting/rooms/" + state.room.id + "/minutes/draft");
+      if (!data.ok) throw new Error(data.error || "生成失败");
+      const d = data.draft;
+      $("draftBox").innerHTML =
+        '<div class="edhead"><input type="text" id="draftTitle" value="' + esc(d.title) + '" />' +
+        '<button class="primary mini" id="btnArchiveMinutes">归档到笔记库</button></div>' +
+        '<div class="pv" style="max-height:340px;min-height:200px" id="draftPv">' + renderMd(d.content) + "</div>" +
+        '<div class="note">草稿<b>未落库</b>。标题可改；点「归档到笔记库」后以 note.create 保存（source=meeting、回填来源会议室、自动关联绑定事务）。</div>' +
+        '<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--muted)">查看 Markdown 源码</summary>' +
+        "<pre>" + esc(d.content) + "</pre></details>";
+      $("btnArchiveMinutes").addEventListener("click", () => archiveMinutes(d));
+    } catch (e) { $("draftBox").innerHTML = '<div class="empty">' + esc(e.message) + "</div>"; }
+  }
+
+  async function archiveMinutes(draft) {
+    const title = ($("draftTitle") || {}).value || draft.title;
+    const env = await invoke("note.create", {
+      title: title, content: draft.content, category: "工作",
+      source_room_id: state.room.id,
+      related_affair_ids: (state.room.bind_affair_ids || []).length ? state.room.bind_affair_ids : undefined,
+    }, { actorId: "notes-bench" });
+    if (!env.ok) { alert("归档失败：" + env.error.message); return; }
+    state.created.push(env.data.id);
+    $("draftBox").innerHTML =
+      '<div class="empty">已归档：<b>' + esc(env.data.title) + "</b>（source=" + esc(env.data.source) +
+      " · id " + esc(env.data.id.slice(0, 10)) + "…）→ 到「工作台」查看</div>";
+    await loadList(); loadNoteStats();
+  }
+
+  async function applySuggestion() {
+    if (!state.room) { alert("先选择会议室"); return; }
+    const sugMsg = state.messages.filter((m) => m.kind === "suggestion").pop();
+    if (!sugMsg) { alert("没有建议消息：勾选「要求建议」后先发言一轮"); return; }
+    let j = null;
+    if (typeof sugMsg.content === "object") j = sugMsg.content;
+    else { try { j = JSON.parse(sugMsg.content); } catch (e) { alert("建议内容不是 JSON"); return; } }
+    const idx = (j.actions || []).findIndex((a) => a.type === "create_note");
+    if (idx < 0) { alert("建议中没有 create_note 动作"); return; }
+    try {
+      const data = await api("/api/v1/meeting/suggestions/by-message/" + sugMsg.id + "/apply", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action_indexes: [idx] }),
+      });
+      const noteId = (data.results || [])[0] && data.results[0].target_id;
+      $("draftBox").innerHTML =
+        '<div class="empty">AI 建议已落地（source=ai）：note id ' + esc(noteId || "?") +
+        "（到「工作台」或专项测试的 note.query 验证）</div>";
+    } catch (e) { alert("落地失败：" + e.message); }
+  }
+
+  /* ---------------- 专项测试 ---------------- */
+  async function flushEvents() { await invoke("system.events.flush", {}, { actorId: "notes-bench-flush" }); await sleep(300); }
+
+  const TESTS = [
+    {
+      name: "工具清单与权限声明",
+      desc: "note.* 六件套注册齐全；note.restore 仅 user；其余 user+ai。",
+      run: async (ctx) => {
+        const data = await api("/api/v1/tools?include_debug=true");
+        const names = data.items.filter((t) => t.name.indexOf("note.") === 0).map((t) => t.name).sort();
+        ctx.step("note.* = " + names.join(", "));
+        expect(names.join(","),
+          "note.create,note.delete,note.query,note.restore,note.template.list,note.update");
+        const restore = data.items.find((t) => t.name === "note.restore");
+        expect(restore.allowed_actors.join(","), "user");
+        const create = data.items.find((t) => t.name === "note.create");
+        expect(create.allowed_actors.includes("ai"), true);
+      },
+    },
+    {
+      name: "创建：来源推断 + 字数统计 + 摘要",
+      desc: "user 建 → manual；ai actor → source=ai；word_count 中文按字统计。",
+      run: async (ctx) => {
+        const env = await invoke("note.create",
+          { title: "创建契约验证" + ctx.r, content: "导出接口 export bug", tags: ["契约" + ctx.r], category: "工作" },
+          { actorId: "bench_t2" });
+        okEnv(env); const d = env.data; ctx.notes.push(d.id);
+        ctx.step("id=" + d.id.slice(0, 10) + " source=" + d.source + " words=" + d.word_count);
+        expect(d.source, "manual");
+        expect(d.status, "active");
+        expect(d.word_count, 6, "4 汉字 + 2 英文词");
+        expect(d.tags.join(","), "契约" + ctx.r);
+        const ai = await invoke("note.create", { title: "AI 来源" + ctx.r, content: "x" },
+          { actor: { type: "ai", id: "bench_t2ai" } });
+        okEnv(ai); ctx.notes.push(ai.data.id);
+        expect(ai.data.source, "ai");
+      },
+    },
+    {
+      name: "校验：空标题被拒 / 关联上限 / 幽灵事务仅告警",
+      desc: "空标题 VALIDATION_FAILED；>20 关联被拒；关联不存在的事务 → ok 且 warning（弱引用不阻断）。",
+      run: async (ctx) => {
+        const e1 = await invoke("note.create", { title: "" }, { actorId: "bench_t3" });
+        expect(e1.ok, false);
+        expect(e1.error.code, "VALIDATION_FAILED");
+        ctx.step("空标题 → " + e1.error.message);
+        const e2 = await invoke("note.create", { title: "超限", related_affair_ids: Array(21).fill("0".repeat(26)) },
+          { actorId: "bench_t3b" });
+        expect(e2.ok, false);
+        expect(e2.error.code, "VALIDATION_FAILED");
+        const ghost = "0" + "1".repeat(25);
+        const e3 = await invoke("note.create", { title: "幽灵关联" + ctx.r, related_affair_ids: [ghost] },
+          { actorId: "bench_t3c" });
+        okEnv(e3); ctx.notes.push(e3.data.id);
+        const has = (e3.meta.warnings || []).some((w) => w.indexOf("不存在") >= 0);
+        expect(has, true, "应携带幽灵事务 warning");
+      },
+    },
+    {
+      name: "更新：替换式标签 + 字数重算 + 归档切换",
+      desc: "tags 整组替换；改正文 word_count 重算；status 归档切换。",
+      run: async (ctx) => {
+        const env = await invoke("note.create", { title: "更新验证" + ctx.r, content: "一二三", tags: ["旧标签"] },
+          { actorId: "bench_t4" });
+        okEnv(env); const id = env.data.id; ctx.notes.push(id);
+        const u = await invoke("note.update", { id: id, content: "一二三四五", tags: ["甲", "乙"], category: "生活" },
+          { actorId: "bench_t4" });
+        okEnv(u);
+        expect(u.data.word_count, 5);
+        expect(u.data.tags.indexOf("甲") >= 0 && u.data.tags.indexOf("乙") >= 0 && u.data.tags.length === 2,
+          true, "标签替换语义（顺序不保证）");
+        expect(u.data.category, "生活");
+        const a = await invoke("note.update", { id: id, status: "archived" }, { actorId: "bench_t4" });
+        okEnv(a); expect(a.data.status, "archived");
+        const b = await invoke("note.update", { id: id, status: "active" }, { actorId: "bench_t4" });
+        okEnv(b); expect(b.data.status, "active");
+      },
+    },
+    {
+      name: "FTS 检索：中文 bigram + 中英混排 + 索引更新",
+      desc: "标题/正文可检索；改标题后旧词不中（等 1.4s 索引窗口）。",
+      run: async (ctx) => {
+        const t1 = "审计复盘" + ctx.r, t2 = "改名收尾" + ctx.r;
+        const env = await invoke("note.create", { title: t1, content: "包含关键词 混排 export 接口说明" + ctx.r },
+          { actorId: "bench_t5" });
+        okEnv(env); const id = env.data.id; ctx.notes.push(id);
+        await sleep(1400);
+        const q1 = await invoke("note.query", { keyword: "审计 " + ctx.r }, { actorId: "bench_t5b" });
+        okEnv(q1); expect(q1.data.total, 1, "标题词+尾缀唯一命中");
+        const q2 = await invoke("note.query", { keyword: "export " + ctx.r }, { actorId: "bench_t5c" });
+        okEnv(q2); expect(q2.data.total, 1, "中英混排正文命中");
+        await invoke("note.update", { id: id, title: t2 }, { actorId: "bench_t5d" });
+        await sleep(1400);
+        const q3 = await invoke("note.query", { keyword: "改名收尾 " + ctx.r }, { actorId: "bench_t5e" });
+        okEnv(q3); expect(q3.data.total, 1, "新标题可检索");
+        const q4 = await invoke("note.query", { keyword: "审计 " + ctx.r }, { actorId: "bench_t5f" });
+        okEnv(q4); expect(q4.data.total, 0, "旧标题应已移出索引");
+      },
+    },
+    {
+      name: "任务清单：勾选写回 Markdown 源码",
+      desc: "REST task-toggle 第 0 项 → 源码 [ ] 变 [x]；再次翻转回 [ ]。",
+      run: async (ctx) => {
+        const env = await invoke("note.create",
+          { title: "任务写回" + ctx.r, content: "# 计划\n\n- [ ] 甲\n- [ ] 乙\n" },
+          { actorId: "bench_t6" });
+        okEnv(env); const id = env.data.id; ctx.notes.push(id);
+        const r1 = await api("/api/v1/notes/" + id + "/task-toggle", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ task_index: 0, done: true }),
+        });
+        expect(r1.note.content.indexOf("- [x] 甲") >= 0, true, "源码应写回 [x]");
+        expect(r1.note.content.indexOf("- [ ] 乙") >= 0, true, "其余任务不受影响");
+        const r2 = await api("/api/v1/notes/" + id + "/task-toggle", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ task_index: 0 }),
+        });
+        expect(r2.note.content.indexOf("- [ ] 甲") >= 0, true, "省略 done 应翻转");
+      },
+    },
+    {
+      name: "归档隔离：归档区与主列表分流",
+      desc: "归档后默认查询不可见（默认 status=active）；归档区可见；取消归档回主列表。",
+      run: async (ctx) => {
+        const env = await invoke("note.create", { title: "归档分流" + ctx.r }, { actorId: "bench_t7" });
+        okEnv(env); const id = env.data.id; ctx.notes.push(id);
+        await sleep(1300);   // 等 FTS 索引：后续用 keyword 断言归档隔离
+        await invoke("note.update", { id: id, status: "archived" }, { actorId: "bench_t7" });
+        const main = await invoke("note.query", { keyword: "归档分流 " + ctx.r, limit: 50 }, { actorId: "bench_t7b" });
+        okEnv(main);
+        expect(main.data.items.some((i) => i.id === id), false, "主列表默认不含归档");
+        const arch = await invoke("note.query", { status: ["archived"], keyword: "归档分流 " + ctx.r, limit: 50 },
+          { actorId: "bench_t7c" });
+        okEnv(arch);
+        expect(arch.data.items.some((i) => i.id === id), true, "归档区应可见");
+        await invoke("note.update", { id: id, status: "active" }, { actorId: "bench_t7d" });
+        const back = await invoke("note.query", { keyword: "归档分流 " + ctx.r, limit: 50 }, { actorId: "bench_t7e" });
+        okEnv(back);
+        expect(back.data.items.some((i) => i.id === id), true, "取消归档回主列表");
+      },
+    },
+    {
+      name: "回收站：软删隔离 → 恢复进归档区",
+      desc: "软删后 active/archived 均不可见；include_deleted 可见带 reason；恢复 → archived（core 契约）。",
+      run: async (ctx) => {
+        const env = await invoke("note.create", { title: "回收站流转" + ctx.r }, { actorId: "bench_t8" });
+        okEnv(env); const id = env.data.id; ctx.notes.push(id);
+        const del = await invoke("note.delete", { ids: [id], reason: "测试台验证" + ctx.r }, { actorId: "bench_t8b" });
+        okEnv(del); expect(del.data.deleted.length, 1);
+        const q = await invoke("note.query", { ids: [id] }, { actorId: "bench_t8c" });
+        okEnv(q); expect(q.data.total, 0, "按 id 取也应隔离回收站");
+        const trash = await invoke("note.query", { ids: [id], status: ["deleted"], include_deleted: true }, { actorId: "bench_t8d" });
+        okEnv(trash);
+        const item = trash.data.items[0];
+        expect(item.status, "deleted");
+        expect(item.delete_reason, "测试台验证" + ctx.r);
+        const res = await invoke("note.restore", { ids: [id] }, { actorId: "bench_t8e" });
+        okEnv(res); expect(res.data.restored.length, 1);
+        const after = await invoke("note.query", { ids: [id] }, { actorId: "bench_t8f" });
+        okEnv(after); expect(after.data.items[0].status, "archived", "恢复后进归档区");
+      },
+    },
+    {
+      name: "AI 权限：物理删除被拒 / 恢复被拒",
+      desc: "网关鉴权段拦截（PERMISSION_DENIED）；数据仍在；note.restore 仅 user。",
+      run: async (ctx) => {
+        const env = await invoke("note.create", { title: "权限靶子" + ctx.r }, { actorId: "bench_t9" });
+        okEnv(env); const id = env.data.id; ctx.notes.push(id);
+        const hard = await invoke("note.delete", { ids: [id], hard: true, reason: "清理" },
+          { actor: { type: "ai", id: "bench_t9ai" } });
+        expect(hard.ok, false);
+        expect(hard.error.code, "PERMISSION_DENIED");
+        ctx.step("AI 硬删 → " + hard.error.message);
+        const soft = await invoke("note.delete", { ids: [id], reason: "AI 整理" },
+          { actor: { type: "ai", id: "bench_t9ai" } });
+        okEnv(soft);
+        const resAI = await invoke("note.restore", { ids: [id] }, { actor: { type: "ai", id: "bench_t9ai" } });
+        expect(resAI.ok, false);
+        expect(resAI.error.code, "PERMISSION_DENIED");
+        const resUser = await invoke("note.restore", { ids: [id] }, { actorId: "bench_t9u" });
+        okEnv(resUser); expect(resUser.data.restored.length, 1);
+      },
+    },
+    {
+      name: "弱引用穿透：事务物理删除 → gone 快照",
+      desc: "穿透五步法（关联→改题→硬删→校准→快照）：exists=false 且 status/title 保留最新快照。",
+      run: async (ctx) => {
+        const aff = await invoke("affair.create", { title: "穿透靶事务" + ctx.r, level: "B" }, { actorId: "bench_t10" });
+        okEnv(aff); const affId = aff.data.id; ctx.affairs.push(affId);
+        const note = await invoke("note.create", { title: "穿透观察笔记" + ctx.r, related_affair_ids: [affId] },
+          { actorId: "bench_t10b" });
+        okEnv(note); const noteId = note.data.id; ctx.notes.push(noteId);
+        expect(note.data.related_affairs.length, 1);
+        expect(note.data.related_affairs[0].exists, true);
+        // ① 改标题 → 快照同步（事件驱动）
+        await invoke("affair.update", { id: affId, title: "穿透靶事务新题" + ctx.r }, { actorId: "bench_t10c" });
+        await flushEvents();
+        // ② 物理删除事务 → 快照置 gone
+        const hd = await invoke("affair.delete", { ids: [affId], hard: true, reason: "穿透验证" },
+          { actorId: "bench_t10d" });
+        okEnv(hd);
+        await flushEvents();
+        // ③ 笔记侧实时校准
+        const q = await invoke("note.query", { ids: [noteId] }, { actorId: "bench_t10e" });
+        okEnv(q);
+        const rel = (q.data.items[0].related_affairs || [])[0];
+        ctx.step("related → exists=" + rel.exists + " status=" + rel.status + " snapshot=" + rel.title_snapshot);
+        expect(rel.exists, false, "物理删除后 exists=false");
+        expect(rel.status, "gone", "状态快照应置 gone");
+        expect(rel.title_snapshot, "穿透靶事务新题" + ctx.r, "标题快照应为删除前最新值");
+        // ④ 笔记本体无损
+        expect(q.data.items[0].status, "active");
+      },
+    },
+    {
+      name: "快照同步：归档事务 → 状态快照跟随",
+      desc: "事务归档（set_done）→ 事件驱动快照更新为 archived；笔记仍 active。",
+      run: async (ctx) => {
+        const aff = await invoke("affair.create", { title: "快照同步事务" + ctx.r }, { actorId: "bench_t11" });
+        okEnv(aff); const affId = aff.data.id; ctx.affairs.push(affId);
+        const note = await invoke("note.create", { title: "快照观察笔记" + ctx.r, related_affair_ids: [affId] },
+          { actorId: "bench_t11b" });
+        okEnv(note); ctx.notes.push(note.data.id);
+        await invoke("affair.set_done", { id: affId, done: true }, { actorId: "bench_t11c" });
+        await flushEvents();
+        const q = await invoke("note.query", { ids: [note.data.id] }, { actorId: "bench_t11d" });
+        okEnv(q);
+        const rel = q.data.items[0].related_affairs[0];
+        ctx.step("related → exists=" + rel.exists + " status=" + rel.status);
+        expect(rel.exists, true);
+        expect(rel.status, "archived", "完成归档后实时状态应为 archived");
+        expect(q.data.items[0].status, "active", "笔记本体不受牵连");
+      },
+    },
+    {
+      name: "模板：内置五套 + 占位符替换 + usage 计数",
+      desc: "内置不可删（服务端拒绝）；render 替换 {{title}}；template_id 建笔记 → source=template。",
+      run: async (ctx) => {
+        const env = await invoke("note.template.list", {}, { actorId: "bench_t12" });
+        okEnv(env);
+        const builtins = env.data.items.filter((t) => t.builtin);
+        expect(builtins.length >= 5, true, "内置模板至少 5 套");
+        const tpl = builtins[0];
+        ctx.step("内置=" + builtins.map((t) => t.name).join("/") + "；取 " + tpl.name);
+        const before = tpl.usage_count;
+        const note = await invoke("note.create",
+          { title: "模板来源" + ctx.r, content: "# 内容", template_id: tpl.id },
+          { actorId: "bench_t12b" });
+        okEnv(note); ctx.notes.push(note.data.id);
+        expect(note.data.source, "template");
+        const after = await invoke("note.template.list", {}, { actorId: "bench_t12c" });
+        const tpl2 = after.data.items.find((t) => t.id === tpl.id);
+        expect(tpl2.usage_count, before + 1, "usage_count 应 +1");
+        try {
+          await api("/api/v1/notes/templates/" + tpl.id, { method: "DELETE" });
+          throw new Error("内置模板删除应被拒绝");
+        } catch (e) {
+          expect(String(e.message).indexOf("内置") >= 0 || String(e.message).indexOf("拒绝") >= 0, true,
+            "应返回内置不可删提示，实得：" + e.message);
+        }
+        const render = await api("/api/v1/notes/templates/" + tpl.id + "/render", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: "占位符验证" + ctx.r }),
+        });
+        expect(render.template.rendered_content.indexOf("{{") >= 0, false, "占位符应全部替换");
+      },
+    },
+    {
+      name: "会议纪要：草稿生成 → 人工归档（FR-AI-07）",
+      desc: "建会议室绑定事务 → 发言 → 纪要草稿（不落库）→ note.create 归档 source=meeting。",
+      run: async (ctx) => {
+        const aff = await invoke("affair.create", { title: "纪要绑定事务" + ctx.r, level: "A" }, { actorId: "bench_t13" });
+        okEnv(aff); ctx.affairs.push(aff.data.id);
+        const room = await api("/api/v1/meeting/rooms", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: "纪要归档验证" + ctx.r, mode: "free", bind_affair_ids: [aff.data.id] }),
+        });
+        ctx.rooms.push(room.room.id);
+        await sseSend(room.room.id, "请围绕绑定事务给出结论", false, () => {});
+        const draft = await api("/api/v1/meeting/rooms/" + room.room.id + "/minutes/draft");
+        expect(draft.ok, true, "草稿应生成");
+        ctx.step("草稿标题=" + draft.draft.title + "（" + draft.draft.content.length + " 字）");
+        expect(draft.draft.title.indexOf("纪") >= 0, true);
+        expect(draft.draft.content.length > 50, true);
+        const env = await invoke("note.create", {
+          title: draft.draft.title, content: draft.draft.content, category: "工作",
+          source_room_id: room.room.id, related_affair_ids: [aff.data.id],
+        }, { actorId: "bench_t13b" });
+        okEnv(env); ctx.notes.push(env.data.id);
+        expect(env.data.source, "meeting");
+        expect(env.data.source_room_id, room.room.id);
+        const q = await invoke("note.query", { source_room_id: room.room.id }, { actorId: "bench_t13c" });
+        okEnv(q);
+        expect(q.data.items.some((i) => i.id === env.data.id), true, "按来源会议室过滤应命中");
+        expect(q.data.items[0].related_affairs.length, 1, "自动携带绑定事务");
+      },
+    },
+    {
+      name: "AI 建议落地：create_note → source=ai + 回填会议室",
+      desc: "发言带 require_suggestion → 建议卡 → apply create_note → 经网关以 AI 身份落库。",
+      run: async (ctx) => {
+        const aff = await invoke("affair.create", { title: "建议落地事务" + ctx.r, level: "B" }, { actorId: "bench_t14" });
+        okEnv(aff); ctx.affairs.push(aff.data.id);
+        const room = await api("/api/v1/meeting/rooms", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: "建议落地验证" + ctx.r, mode: "free", bind_affair_ids: [aff.data.id] }),
+        });
+        ctx.rooms.push(room.room.id);
+        await sseSend(room.room.id, "帮我整理本次会议的行动项", true, () => {});
+        const msgs = await api("/api/v1/meeting/rooms/" + room.room.id + "/messages");
+        const sug = (msgs.items || []).filter((m) => m.kind === "suggestion").pop();
+        expect(!!sug, true, "应生成建议消息");
+        const j = typeof sug.content === "object" ? sug.content : JSON.parse(sug.content);
+        const idx = j.actions.findIndex((a) => a.type === "create_note");
+        expect(idx >= 0, true, "建议应含 create_note 动作");
+        const applied = await api("/api/v1/meeting/suggestions/by-message/" + sug.id + "/apply", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action_indexes: [idx] }),
+        });
+        expect(applied.ok, true);
+        const noteId = applied.results[0] && applied.results[0].target_id;
+        ctx.step("落地 note id=" + noteId);
+        expect(!!noteId, true);
+        ctx.notes.push(noteId);
+        const q = await invoke("note.query", { ids: [noteId] }, { actorId: "bench_t14b" });
+        okEnv(q);
+        expect(q.data.items[0].source, "ai");
+        expect(q.data.items[0].source_room_id, room.room.id, "自动回填来源会议室");
+      },
+    },
+    {
+      name: "幂等：同 request_id 二次创建命中缓存",
+      desc: "创建走幂等键；二次调用 idempotent_hit=true 且同 id。",
+      run: async (ctx) => {
+        const rid = uid("req");
+        const e1 = await invoke("note.create", { title: "幂等验证" + ctx.r },
+          { actorId: "bench_t15", requestId: rid });
+        okEnv(e1); ctx.notes.push(e1.data.id);
+        const e2 = await invoke("note.create", { title: "幂等验证" + ctx.r },
+          { actorId: "bench_t15", requestId: rid });
+        okEnv(e2);
+        expect(e2.meta.idempotent_hit, true);
+        expect(e2.data.id, e1.data.id);
+      },
+    },
+  ];
+
+  function renderTests() {
+    const box = $("testList");
+    box.innerHTML = "";
+    TESTS.forEach((t, i) => {
+      const div = document.createElement("div");
+      div.className = "test";
+      div.innerHTML =
+        '<div class="hd"><div class="idx">' + (i + 1) + '</div><div style="flex:1">' +
+        "<h4>" + t.name + "</h4>" +
+        '<div class="desc">' + t.desc + "</div></div>" +
+        '<span class="pill neutral" id="pill_' + i + '">待运行</span></div>' +
+        '<div class="bar"><button id="run_' + i + '">单独运行</button></div>' +
+        '<div class="steps" id="steps_' + i + '"></div>';
+      box.appendChild(div);
+      $("run_" + i).addEventListener("click", () => runTest(i));
+    });
+  }
+
+  async function runTest(index) {
+    const t = TESTS[index];
+    const pill = $("pill_" + index);
+    const steps = $("steps_" + index);
+    pill.className = "pill warn"; pill.textContent = "运行中";
+    steps.classList.add("show"); steps.innerHTML = "";
+    const ctx = {
+      r: rnd(),
+      notes: [], affairs: [], rooms: [],
+      step: (msg) => {
+        const row = document.createElement("div");
+        row.className = "st"; row.innerHTML = '<span>›</span><span class="m">' + esc(msg) + "</span>";
+        steps.appendChild(row);
+      },
+    };
+    try {
+      await t.run(ctx);
+      pill.className = "pill ok"; pill.textContent = "通过";
+      state.results[index] = true;
+    } catch (e) {
+      const row = document.createElement("div");
+      row.className = "st";
+      row.innerHTML = '<span style="color:var(--bad)">✗</span><span class="m">' + esc(e.message) + "</span>";
+      steps.appendChild(row);
+      pill.className = "pill bad"; pill.textContent = "失败";
+      state.results[index] = false;
+    }
+    await cleanupCtx(ctx);
+    updateSummary();
+  }
+
+  async function cleanupCtx(ctx) {
+    for (const id of ctx.notes) {
+      try { await invoke("note.delete", { ids: [id], hard: true }, { actorId: "bench_cl" }); } catch (e) { /* 忽略 */ }
+    }
+    for (const id of ctx.affairs) {
+      try { await invoke("affair.delete", { ids: [id], hard: true, reason: "测试清理" }, { actorId: "bench_cl" }); } catch (e) { /* 忽略 */ }
+    }
+    for (const id of ctx.rooms) {
+      try { await api("/api/v1/meeting/rooms/" + id, { method: "DELETE" }); } catch (e) { /* 忽略 */ }
+    }
+  }
+
+  function updateSummary() {
+    const done = state.results.filter((r) => r !== undefined).length;
+    const pass = state.results.filter((r) => r === true).length;
+    const fail = state.results.filter((r) => r === false).length;
+    const pill = $("runSummary");
+    if (!done) { pill.className = "pill neutral"; pill.textContent = "待运行"; return; }
+    pill.className = "pill " + (fail ? "bad" : "ok");
+    pill.textContent = pass + " 通过 / " + fail + " 失败 / 共 " + TESTS.length + " 项";
+  }
+
+  async function runAll() {
+    state.results = [];
+    for (let i = 0; i < TESTS.length; i++) {
+      const pill = $("pill_" + i);
+      if (pill) { pill.className = "pill neutral"; pill.textContent = "排队中"; }
+    }
+    for (let i = 0; i < TESTS.length; i++) {
+      $("pill_" + i).scrollIntoView({ block: "center", behavior: "smooth" });
+      await runTest(i);
+    }
+  }
+
+  async function cleanupAll() {
+    const n = state.created.filter(Boolean), a = state.createdAffairs, rm = state.createdRooms;
+    if (!n.length && !a.length && !rm.length) { alert("没有本页创建的测试数据需要清理"); return; }
+    for (const id of n) { try { await invoke("note.delete", { ids: [id], hard: true }, { actorId: "bench_cleaner" }); } catch (e) {} }
+    for (const id of a) { try { await invoke("affair.delete", { ids: [id], hard: true, reason: "测试台清理" }, { actorId: "bench_cleaner" }); } catch (e) {} }
+    for (const id of rm) { try { await api("/api/v1/meeting/rooms/" + id, { method: "DELETE" }); } catch (e) {} }
+    state.created = []; state.createdAffairs = []; state.createdRooms = [];
+    await loadList(); loadNoteStats();
+    alert("已清理本页创建的数据（笔记/事务/会议室）");
+  }
+
+  /* ---------------- 审计与事件 ---------------- */
+  async function loadAudit() {
+    const env = await invoke("system.audit.query", { limit: 60 }, { actorId: "bench_audit" });
+    const box = $("auditList");
+    if (!env.ok) { box.innerHTML = '<div class="empty">' + esc(env.error.message) + "</div>"; return; }
+    const rows = env.data.items.filter((r) => r.tool.indexOf("note.") === 0);
+    box.innerHTML = rows.map((r) =>
+      '<div class="ev"><span class="t">' + esc((r.created_at || "").slice(11, 19)) + "</span>" +
+      '<span class="n">' + esc(r.tool) + "</span>" +
+      '<span class="p">' + esc(r.actor_type + ":" + r.actor_id + " → " + r.result_code) + "</span></div>"
+    ).join("") || '<div class="empty">暂无 note.* 审计</div>';
+  }
+
+  async function loadEvents() {
+    const env = await invoke("system.events.query", { limit: 80 }, { actorId: "bench_events" });
+    const box = $("eventList");
+    if (!env.ok) { box.innerHTML = '<div class="empty">' + esc(env.error.message) + "</div>"; return; }
+    const rows = env.data.items.filter((e) => e.event.indexOf("note") === 0);
+    box.innerHTML = rows.map((r) =>
+      '<div class="ev"><span class="t">' + esc((r.created_at || "").slice(11, 19)) + "</span>" +
+      '<span class="n">' + esc(r.event) + "</span>" +
+      '<span class="p">' + esc(JSON.stringify(r.payload).slice(0, 160)) + "</span></div>"
+    ).join("") || '<div class="empty">暂无 note 事件</div>';
+  }
+
+  /* ---------------- 装配 ---------------- */
+  function switchTab(name) {
+    document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+    document.querySelectorAll("main section").forEach((s) => s.classList.remove("active"));
+    $("tab-" + name).classList.add("active");
+  }
+
+  document.querySelectorAll("nav button").forEach((b) => {
+    b.addEventListener("click", () => switchTab(b.dataset.tab));
+  });
+  document.querySelectorAll(".views button").forEach((b) => {
+    b.addEventListener("click", () => {
+      state.view = b.dataset.view;
+      document.querySelectorAll(".views button").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      loadList();
+    });
+  });
+  document.querySelectorAll(".vbtns button").forEach((b) => {
+    b.addEventListener("click", () => setViewMode(b.dataset.vm));
+  });
+
+  $("btnConnect").addEventListener("click", () => connect(false));
+  $("btnNewNote").addEventListener("click", () => newNote());
+  $("btnRefreshList").addEventListener("click", () => { loadList(); loadNoteStats(); });
+  let _kwTimer = null;
+  $("fKeyword").addEventListener("input", () => {
+    clearTimeout(_kwTimer); _kwTimer = setTimeout(loadList, 350);
+  });
+  $("fCategory").addEventListener("change", loadList);
+  $("fTags").addEventListener("input", () => {
+    clearTimeout(_kwTimer); _kwTimer = setTimeout(loadList, 350);
+  });
+
+  $("edTitle").addEventListener("input", markDirty);
+  $("edContent").addEventListener("input", () => { markDirty(); renderPreview(); });
+  $("edCategory").addEventListener("change", markDirty);
+  $("edTags").addEventListener("input", markDirty);
+  $("previewBox").addEventListener("change", onTaskToggle);
+  $("btnSave").addEventListener("click", () => saveNow(true).catch(() => {}));
+  $("btnPin").addEventListener("click", togglePin);
+  $("btnArchive").addEventListener("click", toggleArchive);
+  $("btnSoftDel").addEventListener("click", softDelete);
+  $("btnHardDel").addEventListener("click", hardDelete);
+  $("btnRestore").addEventListener("click", restoreNote);
+  $("btnRelSearch").addEventListener("click", relSearch);
+  $("btnRelAdd").addEventListener("click", relAdd);
+  $("relInput").addEventListener("keydown", (e) => { if (e.key === "Enter") relSearch(); });
+
+  $("btnTplRefresh").addEventListener("click", loadTemplates);
+  $("btnTplCreate").addEventListener("click", tplCreate);
+
+  $("btnRoomRefresh").addEventListener("click", loadRooms);
+  $("roomSelect").addEventListener("change", loadRoom);
+  $("btnRoomCreate").addEventListener("click", roomCreate);
+  $("btnSend").addEventListener("click", sendMsg);
+  $("msgInput").addEventListener("keydown", (e) => { if (e.key === "Enter") sendMsg(); });
+  $("btnMinutes").addEventListener("click", genMinutes);
+  $("btnApplySug").addEventListener("click", applySuggestion);
+
+  $("btnRunAll").addEventListener("click", runAll);
+  $("btnCleanup").addEventListener("click", cleanupAll);
+  $("btnLoadAudit").addEventListener("click", loadAudit);
+  $("btnLoadEvents").addEventListener("click", loadEvents);
+  $("btnFlushEvents").addEventListener("click", async () => {
+    await invoke("system.events.flush", {}, { actorId: "bench_flush" });
+    await loadEvents();
+  });
+
+  window.addEventListener("beforeunload", (e) => {
+    if (state.dirty) { e.preventDefault(); e.returnValue = ""; }
+  });
+
+  // 2 秒自动保存周期（dirty 检查在 saveNow 内）
+  setInterval(() => { saveNow(false).catch(() => {}); }, 2000);
+
+  renderTests();
+  connect(true).then((ok) => {
+    if (ok && new URLSearchParams(location.search).get("autorun") === "1") runAll();
+  });
+})();
+</script>
+</body>
+</html>
